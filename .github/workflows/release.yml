@@ -1,0 +1,35 @@
+name: Release OCI Chart
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
+      - name: Build dependencies
+        run: helm dependency update .
+
+      - name: Package chart
+        run: helm package . --destination dist
+
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push chart to GHCR
+        run: |
+          CHART_PACKAGE=$(ls dist/*.tgz)
+          helm push "$CHART_PACKAGE" oci://ghcr.io/steled/outline-chart
